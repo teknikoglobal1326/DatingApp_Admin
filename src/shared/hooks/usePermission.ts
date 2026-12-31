@@ -1,13 +1,16 @@
-import { useAuthStore } from '@/shared/stores/auth.store';
+import { useSeedStore } from '@/shared/stores/seedData.store';
 
 export function usePermission() {
-  const user = useAuthStore((s) => s.user);
+  const { adminMembers, adminRoles, activeMemberId } = useSeedStore();
+  const activeMember =
+    adminMembers.find((m) => m.id === activeMemberId) ?? adminMembers[0];
+  const activeRole = adminRoles.find((r) => r.id === activeMember?.roleId);
 
   const hasPermission = (permission: string): boolean => {
-    if (!user) return false;
-    if (user.role === 'super_admin') return true;
-    return user.permissions.includes(permission);
+    if (!activeRole) return false;
+    if (activeRole.permissions.includes('*')) return true;
+    return activeRole.permissions.includes(permission);
   };
 
-  return { hasPermission };
+  return { hasPermission, activeMember, activeRole };
 }

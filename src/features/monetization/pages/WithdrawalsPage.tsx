@@ -1,25 +1,71 @@
-import React, { useState } from 'react';
-import { SafetyCertificateOutlined } from '@ant-design/icons';
-import { Button, Input, Modal, Space, Table, Tag, Typography, message } from 'antd';
+import React, { useMemo, useState } from 'react';
+import { SafetyCertificateOutlined, SearchOutlined } from '@ant-design/icons';
+import { Button, Input, Modal, Select, Space, Table, Tag, Typography, message } from 'antd';
 import { WithdrawalRecord } from '@/shared/seeds/adminSeeder';
 import { useSeedStore } from '@/shared/stores/seedData.store';
 
 export const WithdrawalsPage: React.FC = () => {
-  const { withdrawals, approveWithdrawal, rejectWithdrawal } = useSeedStore();
+  const { withdrawals, coinValueInr, approveWithdrawal, rejectWithdrawal } = useSeedStore();
   const [selected, setSelected] = useState<WithdrawalRecord | null>(null);
   const [utr, setUtr] = useState('');
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
   const [msgApi, contextHolder] = message.useMessage();
+
+  const filtered = useMemo(
+    () =>
+      withdrawals
+        .filter((w) =>
+          `${w.id} ${w.hostName} ${w.method}`
+            .toLowerCase()
+            .includes(search.toLowerCase()),
+        )
+        .filter((w) => (statusFilter === 'all' ? true : w.payoutStatus === statusFilter)),
+    [withdrawals, search, statusFilter],
+  );
 
   return (
     <div className="lv-glass-card" style={{ padding: 20 }}>
       {contextHolder}
-      <Typography.Title level={4} style={{ marginTop: 0, color: '#F8F7FF' }}>
-        Withdrawals & KYC Approval Queue
-      </Typography.Title>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: 12,
+          marginBottom: 16,
+        }}
+      >
+        <Typography.Title level={4} style={{ margin: 0, color: '#F8F7FF' }}>
+          Withdrawals & KYC Approval Queue
+        </Typography.Title>
+        <Space>
+          <Input
+            prefix={<SearchOutlined />}
+            placeholder="Search host, ID, UPI..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            allowClear
+            style={{ width: 220 }}
+          />
+          <Select
+            value={statusFilter}
+            onChange={setStatusFilter}
+            style={{ width: 140 }}
+            options={[
+              { value: 'all', label: 'All Status' },
+              { value: 'Pending', label: 'Pending' },
+              { value: 'Paid', label: 'Paid' },
+              { value: 'Rejected', label: 'Rejected' },
+            ]}
+          />
+        </Space>
+      </div>
       <Table<WithdrawalRecord>
         className="lv-table"
         rowKey="id"
-        dataSource={withdrawals}
+        dataSource={filtered}
         pagination={false}
         columns={[
           {
@@ -34,12 +80,16 @@ export const WithdrawalsPage: React.FC = () => {
             ),
           },
           {
-            title: 'Amount',
-            dataIndex: 'amountInr',
-            render: (v: number) => (
-              <span className="tabular-nums" style={{ color: '#FFB800', fontWeight: 700 }}>
-                ₹{v.toLocaleString('en-IN')}
-              </span>
+            title: 'Coins / Payout (INR)',
+            render: (_, r) => (
+              <div>
+                <span className="tabular-nums" style={{ color: '#FFB800', fontWeight: 700 }}>
+                  {r.coins.toLocaleString()} coins
+                </span>
+                <div className="tabular-nums" style={{ fontSize: 11, color: '#00E676' }}>
+                  ₹{(r.coins * coinValueInr).toLocaleString('en-IN')} (@ ₹{coinValueInr}/coin)
+                </div>
+              </div>
             ),
           },
           {
@@ -108,7 +158,9 @@ export const WithdrawalsPage: React.FC = () => {
         onOk={() => {
           if (!selected) return;
           approveWithdrawal(selected.id, utr);
-          msgApi.success(`Approved & paid ₹${selected.amountInr.toLocaleString('en-IN')}`);
+          msgApi.success(
+            `Approved & paid ₹${(selected.coins * coinValueInr).toLocaleString('en-IN')}`,
+          );
           setSelected(null);
         }}
         okText="Approve KYC & Mark Paid"
@@ -117,7 +169,10 @@ export const WithdrawalsPage: React.FC = () => {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div><strong>Destination:</strong> {selected.method}</div>
             <div><strong>Masked PAN:</strong> ••••••{selected.panLast4}</div>
-            <div><strong>Amount:</strong> ₹{selected.amountInr.toLocaleString('en-IN')}</div>
+            <div>
+              <strong>Payout:</strong> {selected.coins.toLocaleString()} coins = ₹
+              {(selected.coins * coinValueInr).toLocaleString('en-IN')}
+            </div>
             <Input
               placeholder="Optional manual UTR reference (auto-generated if blank)"
               value={utr}

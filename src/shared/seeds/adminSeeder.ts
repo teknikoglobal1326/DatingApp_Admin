@@ -1,3 +1,5 @@
+export type GiftCategory = 'Classic' | 'Luxury' | 'Lucky' | 'VIP';
+
 export interface HostRecord {
   id: string;
   name: string;
@@ -6,13 +8,22 @@ export interface HostRecord {
   city: string;
   agencyCode: string;
   languages: string[];
-  videoRatePerMin: number;
-  chatRatePerMsg: number;
+  level: number;
+  realImageUrl: string;
+  adminOverrideImageUrl?: string;
+  videoRatePerMinCoins: number;
+  chatRatePerMinCoins: number;
   status: 'Online' | 'In Call' | 'Offline';
   approvalStatus: 'pending' | 'approved' | 'rejected';
   rating: number;
   boosted: boolean;
-  totalEarningsInr: number;
+  walletCoins: number;
+  totalEarnedCoins: number;
+  totalCalls: number;
+  totalCallMinutes: number;
+  totalChats: number;
+  panLast4: string;
+  bankMasked: string;
 }
 
 export interface CustomerRecord {
@@ -21,9 +32,18 @@ export interface CustomerRecord {
   phone: string;
   city: string;
   coinBalance: number;
-  totalSpentInr: number;
+  totalSpentCoins: number;
   status: 'active' | 'suspended' | 'blocked';
   joinedAt: string;
+}
+
+export interface WalletTierConfig {
+  id: string;
+  name: 'Bronze' | 'Silver' | 'Gold' | 'Diamond';
+  minCoins: number;
+  bonusCoinsLabel: string;
+  badgeText?: string;
+  color: string;
 }
 
 export interface AgencyRecord {
@@ -34,7 +54,7 @@ export interface AgencyRecord {
   mappedHosts: number;
   commissionPct: number;
   status: 'verified' | 'pending' | 'suspended';
-  totalRevenueInr: number;
+  totalRevenueCoins: number;
 }
 
 export interface RoomRecord {
@@ -61,25 +81,33 @@ export interface CoinPackageRecord {
 export interface VirtualGiftRecord {
   id: string;
   name: string;
-  category: string;
+  category: GiftCategory;
   coins: number;
   animationType: 'Lottie' | 'SVGA' | 'MP4';
   active: boolean;
 }
 
-export interface CommissionRuleRecord {
+export interface SlabRule {
   id: string;
-  scope: 'Global' | 'Agency' | 'Host';
-  txType: 'Video Call' | '1:1 Chat' | 'Virtual Gift' | 'Room Fee';
-  hostPct: number;
-  agencyPct: number;
-  platformPct: number;
-  effectiveFrom: string;
+  serviceType: 'video' | 'chat';
+  durationLabel: string;
+  userPriceCoins: number;
+  hostEarningCoins: number;
+}
+
+export interface HostLevelConfig {
+  level: number;
+  title: string;
+  requiredCallMinutes: number;
+  levelUpBonusCoins: number;
+  videoSlabs: SlabRule[];
+  chatSlabs: SlabRule[];
 }
 
 export interface WithdrawalRecord {
   id: string;
   hostName: string;
+  coins: number;
   amountInr: number;
   method: string;
   kycStatus: 'Submitted' | 'Approved' | 'Rejected';
@@ -89,14 +117,28 @@ export interface WithdrawalRecord {
   requestedAt: string;
 }
 
-export interface TransactionRecord {
+export interface WalletTransactionRecord {
   id: string;
-  type: 'Coin Recharge' | 'Video Call' | 'Virtual Gift' | '1:1 Chat' | 'Withdrawal';
-  actor: string;
-  counterparty: string;
+  type: 'Coin Recharge' | 'Level Bonus' | 'Admin Adjustment' | 'Withdrawal' | 'Refund';
+  userType: 'Customer' | 'Host';
+  actorName: string;
   coins: number;
-  amountInr: number;
+  amountInr?: number;
+  gatewayOrRef: string;
   status: 'Success' | 'Pending' | 'Failed';
+  createdAt: string;
+}
+
+export interface ServiceTransactionRecord {
+  id: string;
+  serviceType: 'Video Call' | '1:1 Chat' | 'Virtual Gift';
+  customerName: string;
+  hostName: string;
+  hostLevel: number;
+  slabOrItem: string;
+  userPaidCoins: number;
+  hostCreditedCoins: number;
+  adminCommissionCoins: number;
   createdAt: string;
 }
 
@@ -118,33 +160,77 @@ export interface CallSettingsData {
   defaultAudioRateCoins: number;
 }
 
-export interface ReportLogRecord {
+export interface AdminRoleRecord {
   id: string;
-  kind: 'Report' | 'Audit';
-  actor: string;
+  name: string;
+  description: string;
+  permissions: string[];
+}
+
+export interface AdminMemberRecord {
+  id: string;
+  name: string;
+  email: string;
+  roleId: string;
+  active: boolean;
+  lastLogin: string;
+}
+
+export interface AuditLogRecord {
+  id: string;
+  kind: 'Audit' | 'Deletion' | 'Report';
+  actorName: string;
+  actorRole: string;
+  module: string;
   action: string;
   target: string;
+  details: string;
   severity: 'Info' | 'Warning' | 'High';
   createdAt: string;
 }
 
 export interface AdminSeedState {
+  coinValueInr: number;
   hosts: HostRecord[];
   customers: CustomerRecord[];
+  walletTiers: WalletTierConfig[];
   agencies: AgencyRecord[];
   rooms: RoomRecord[];
   coinPackages: CoinPackageRecord[];
   gifts: VirtualGiftRecord[];
-  commissionRules: CommissionRuleRecord[];
+  hostLevels: HostLevelConfig[];
   withdrawals: WithdrawalRecord[];
-  transactions: TransactionRecord[];
+  walletTransactions: WalletTransactionRecord[];
+  serviceTransactions: ServiceTransactionRecord[];
   faceFilters: FaceFilterRecord[];
   callSettings: CallSettingsData;
-  reportsLogs: ReportLogRecord[];
+  adminRoles: AdminRoleRecord[];
+  adminMembers: AdminMemberRecord[];
+  activeMemberId: string;
+  auditLogs: AuditLogRecord[];
   maintenanceMode: boolean;
 }
 
+export const ALL_MODULES = [
+  'dashboard',
+  'hosts',
+  'approvals',
+  'customers',
+  'agencies',
+  'packages',
+  'gifts',
+  'commission',
+  'withdrawals',
+  'transactions',
+  'filters',
+  'call_settings',
+  'reports',
+  'roles',
+  'settings',
+] as const;
+
 export const INITIAL_ADMIN_SEED: AdminSeedState = {
+  coinValueInr: 1,
   hosts: [
     {
       id: 'H-9041',
@@ -154,13 +240,21 @@ export const INITIAL_ADMIN_SEED: AdminSeedState = {
       city: 'Mumbai',
       agencyCode: 'LV-MUM-04',
       languages: ['Hindi', 'English'],
-      videoRatePerMin: 60,
-      chatRatePerMsg: 5,
+      level: 1,
+      realImageUrl: 'https://api.dicebear.com/9.x/avataaars/svg?seed=Ananya',
+      videoRatePerMinCoins: 300,
+      chatRatePerMinCoins: 50,
       status: 'Offline',
       approvalStatus: 'pending',
       rating: 4.9,
       boosted: false,
-      totalEarningsInr: 0,
+      walletCoins: 0,
+      totalEarnedCoins: 0,
+      totalCalls: 0,
+      totalCallMinutes: 0,
+      totalChats: 0,
+      panLast4: '4412',
+      bankMasked: 'HDFC •••• 1120',
     },
     {
       id: 'H-9042',
@@ -170,13 +264,21 @@ export const INITIAL_ADMIN_SEED: AdminSeedState = {
       city: 'Delhi NCR',
       agencyCode: 'LV-DEL-11',
       languages: ['Hindi', 'Punjabi'],
-      videoRatePerMin: 50,
-      chatRatePerMsg: 5,
+      level: 1,
+      realImageUrl: 'https://api.dicebear.com/9.x/avataaars/svg?seed=Riya',
+      videoRatePerMinCoins: 300,
+      chatRatePerMinCoins: 50,
       status: 'Offline',
       approvalStatus: 'pending',
       rating: 4.8,
       boosted: false,
-      totalEarningsInr: 0,
+      walletCoins: 0,
+      totalEarnedCoins: 0,
+      totalCalls: 0,
+      totalCallMinutes: 0,
+      totalChats: 0,
+      panLast4: '9910',
+      bankMasked: 'SBI •••• 7732',
     },
     {
       id: 'H-9043',
@@ -186,29 +288,21 @@ export const INITIAL_ADMIN_SEED: AdminSeedState = {
       city: 'Bengaluru',
       agencyCode: 'INDEPENDENT',
       languages: ['English', 'Malayalam'],
-      videoRatePerMin: 80,
-      chatRatePerMsg: 10,
+      level: 1,
+      realImageUrl: 'https://api.dicebear.com/9.x/avataaars/svg?seed=Meera',
+      videoRatePerMinCoins: 300,
+      chatRatePerMinCoins: 50,
       status: 'Offline',
       approvalStatus: 'pending',
       rating: 4.7,
       boosted: false,
-      totalEarningsInr: 0,
-    },
-    {
-      id: 'H-9044',
-      name: 'Kavya Kapoor',
-      initials: 'KK',
-      phone: '+91 98765 •••• 03',
-      city: 'Pune',
-      agencyCode: 'LV-PUN-02',
-      languages: ['Hindi', 'Marathi'],
-      videoRatePerMin: 60,
-      chatRatePerMsg: 5,
-      status: 'Offline',
-      approvalStatus: 'pending',
-      rating: 4.8,
-      boosted: false,
-      totalEarningsInr: 0,
+      walletCoins: 0,
+      totalEarnedCoins: 0,
+      totalCalls: 0,
+      totalCallMinutes: 0,
+      totalChats: 0,
+      panLast4: '3321',
+      bankMasked: 'ICICI •••• 4409',
     },
     {
       id: 'H-1001',
@@ -218,13 +312,22 @@ export const INITIAL_ADMIN_SEED: AdminSeedState = {
       city: 'Mumbai',
       agencyCode: 'LV-MUM-04',
       languages: ['Hindi', 'English'],
-      videoRatePerMin: 100,
-      chatRatePerMsg: 10,
+      level: 2,
+      realImageUrl: 'https://api.dicebear.com/9.x/avataaars/svg?seed=ZoyaReal',
+      adminOverrideImageUrl: 'https://api.dicebear.com/9.x/lorelei/svg?seed=ZoyaAdmin',
+      videoRatePerMinCoins: 400,
+      chatRatePerMinCoins: 75,
       status: 'Online',
       approvalStatus: 'approved',
       rating: 4.95,
       boosted: true,
-      totalEarningsInr: 184500,
+      walletCoins: 28500,
+      totalEarnedCoins: 184500,
+      totalCalls: 412,
+      totalCallMinutes: 2390,
+      totalChats: 1840,
+      panLast4: '8492',
+      bankMasked: 'UPI • zoya@okicici',
     },
     {
       id: 'H-1002',
@@ -234,13 +337,21 @@ export const INITIAL_ADMIN_SEED: AdminSeedState = {
       city: 'Ahmedabad',
       agencyCode: 'LV-AMD-07',
       languages: ['Gujarati', 'Hindi'],
-      videoRatePerMin: 70,
-      chatRatePerMsg: 5,
+      level: 1,
+      realImageUrl: 'https://api.dicebear.com/9.x/avataaars/svg?seed=Nisha',
+      videoRatePerMinCoins: 300,
+      chatRatePerMinCoins: 50,
       status: 'In Call',
       approvalStatus: 'approved',
       rating: 4.88,
       boosted: false,
-      totalEarningsInr: 142300,
+      walletCoins: 19200,
+      totalEarnedCoins: 142300,
+      totalCalls: 298,
+      totalCallMinutes: 1620,
+      totalChats: 1120,
+      panLast4: '3104',
+      bankMasked: 'HDFC •••• 4821',
     },
     {
       id: 'H-1003',
@@ -250,29 +361,21 @@ export const INITIAL_ADMIN_SEED: AdminSeedState = {
       city: 'Kolkata',
       agencyCode: 'LV-KOL-03',
       languages: ['Bengali', 'Hindi', 'English'],
-      videoRatePerMin: 90,
-      chatRatePerMsg: 8,
+      level: 3,
+      realImageUrl: 'https://api.dicebear.com/9.x/avataaars/svg?seed=Tanya',
+      videoRatePerMinCoins: 500,
+      chatRatePerMinCoins: 100,
       status: 'In Call',
       approvalStatus: 'approved',
       rating: 4.92,
       boosted: true,
-      totalEarningsInr: 210400,
-    },
-    {
-      id: 'H-1004',
-      name: 'Simran Kaur',
-      initials: 'SK',
-      phone: '+91 98140 •••• 28',
-      city: 'Chandigarh',
-      agencyCode: 'LV-DEL-11',
-      languages: ['Punjabi', 'Hindi'],
-      videoRatePerMin: 60,
-      chatRatePerMsg: 5,
-      status: 'Online',
-      approvalStatus: 'approved',
-      rating: 4.81,
-      boosted: false,
-      totalEarningsInr: 96800,
+      walletCoins: 42000,
+      totalEarnedCoins: 210400,
+      totalCalls: 540,
+      totalCallMinutes: 3180,
+      totalChats: 2490,
+      panLast4: '7729',
+      bankMasked: 'ICICI •••• 9103',
     },
   ],
   customers: [
@@ -281,8 +384,8 @@ export const INITIAL_ADMIN_SEED: AdminSeedState = {
       name: 'Aarav Mehta',
       phone: '+91 98200 •••• 12',
       city: 'Mumbai',
-      coinBalance: 2450,
-      totalSpentInr: 18500,
+      coinBalance: 1650,
+      totalSpentCoins: 18500,
       status: 'active',
       joinedAt: '2026-11-12',
     },
@@ -291,8 +394,8 @@ export const INITIAL_ADMIN_SEED: AdminSeedState = {
       name: 'Rohan Malhotra',
       phone: '+91 98110 •••• 45',
       city: 'Delhi',
-      coinBalance: 820,
-      totalSpentInr: 9200,
+      coinBalance: 1050,
+      totalSpentCoins: 9200,
       status: 'active',
       joinedAt: '2026-11-28',
     },
@@ -301,8 +404,8 @@ export const INITIAL_ADMIN_SEED: AdminSeedState = {
       name: 'Vikram Singh',
       phone: '+91 99001 •••• 93',
       city: 'Bengaluru',
-      coinBalance: 5100,
-      totalSpentInr: 44000,
+      coinBalance: 5400,
+      totalSpentCoins: 44000,
       status: 'active',
       joinedAt: '2026-12-03',
     },
@@ -311,10 +414,42 @@ export const INITIAL_ADMIN_SEED: AdminSeedState = {
       name: 'Karan Bedi',
       phone: '+91 97654 •••• 08',
       city: 'Pune',
-      coinBalance: 0,
-      totalSpentInr: 1200,
+      coinBalance: 520,
+      totalSpentCoins: 1200,
       status: 'suspended',
       joinedAt: '2026-12-19',
+    },
+  ],
+  walletTiers: [
+    {
+      id: 'TIER-1',
+      name: 'Bronze',
+      minCoins: 500,
+      bonusCoinsLabel: '500 coins',
+      color: '#CD7F32',
+    },
+    {
+      id: 'TIER-2',
+      name: 'Silver',
+      minCoins: 1000,
+      bonusCoinsLabel: '1,000 coins',
+      color: '#C0C0C0',
+    },
+    {
+      id: 'TIER-3',
+      name: 'Gold',
+      minCoins: 1500,
+      bonusCoinsLabel: '1,500 coins + 50 extra',
+      badgeText: 'Best Value',
+      color: '#FFB800',
+    },
+    {
+      id: 'TIER-4',
+      name: 'Diamond',
+      minCoins: 5000,
+      bonusCoinsLabel: '5,000+ coins',
+      badgeText: 'VIP',
+      color: '#00D2FF',
     },
   ],
   agencies: [
@@ -326,7 +461,7 @@ export const INITIAL_ADMIN_SEED: AdminSeedState = {
       mappedHosts: 24,
       commissionPct: 20,
       status: 'verified',
-      totalRevenueInr: 592000,
+      totalRevenueCoins: 592000,
     },
     {
       id: 'AG-02',
@@ -336,17 +471,7 @@ export const INITIAL_ADMIN_SEED: AdminSeedState = {
       mappedHosts: 19,
       commissionPct: 20,
       status: 'verified',
-      totalRevenueInr: 418500,
-    },
-    {
-      id: 'AG-03',
-      code: 'LV-KOL-03',
-      name: 'Velvet Creators',
-      ownerName: 'Arjun Sen',
-      mappedHosts: 12,
-      commissionPct: 20,
-      status: 'verified',
-      totalRevenueInr: 289000,
+      totalRevenueCoins: 418500,
     },
     {
       id: 'AG-04',
@@ -356,7 +481,7 @@ export const INITIAL_ADMIN_SEED: AdminSeedState = {
       mappedHosts: 0,
       commissionPct: 20,
       status: 'pending',
-      totalRevenueInr: 0,
+      totalRevenueCoins: 0,
     },
   ],
   rooms: [
@@ -370,140 +495,74 @@ export const INITIAL_ADMIN_SEED: AdminSeedState = {
       maxMembers: 100,
       status: 'active',
     },
-    {
-      id: 'RM-102',
-      title: 'VIP Neon Afterparty',
-      ownerName: 'Tanya Roy',
-      type: 'Private',
-      entryFeeCoins: 100,
-      membersCount: 22,
-      maxMembers: 30,
-      status: 'active',
-    },
-    {
-      id: 'RM-103',
-      title: 'Chill Vibes Delhi',
-      ownerName: 'Simran Kaur',
-      type: 'Public',
-      entryFeeCoins: 0,
-      membersCount: 31,
-      maxMembers: 80,
-      status: 'active',
-    },
   ],
   coinPackages: [
-    {
-      id: 'PKG-1',
-      name: 'Starter Pack',
-      coins: 100,
-      bonusCoins: 10,
-      priceInr: 99,
-      active: true,
-    },
-    {
-      id: 'PKG-2',
-      name: 'Vibe Pack',
-      coins: 500,
-      bonusCoins: 75,
-      priceInr: 499,
-      badge: 'Popular',
-      active: true,
-    },
-    {
-      id: 'PKG-3',
-      name: 'Neon VIP Pack',
-      coins: 1500,
-      bonusCoins: 300,
-      priceInr: 1299,
-      badge: 'Best Value',
-      active: true,
-    },
-    {
-      id: 'PKG-4',
-      name: 'Royal Whale Pack',
-      coins: 5000,
-      bonusCoins: 1250,
-      priceInr: 3999,
-      badge: 'VIP',
-      active: true,
-    },
+    { id: 'PKG-1', name: 'Bronze Starter', coins: 500, bonusCoins: 0, priceInr: 499, active: true },
+    { id: 'PKG-2', name: 'Silver Pack', coins: 1000, bonusCoins: 0, priceInr: 999, badge: 'Popular', active: true },
+    { id: 'PKG-3', name: 'Gold Value Pack', coins: 1500, bonusCoins: 50, priceInr: 1499, badge: 'Best Value', active: true },
+    { id: 'PKG-4', name: 'Diamond VIP Pack', coins: 5000, bonusCoins: 500, priceInr: 4499, badge: 'VIP', active: true },
   ],
   gifts: [
-    {
-      id: 'GFT-1',
-      name: 'Neon Rose',
-      category: 'Romance',
-      coins: 25,
-      animationType: 'Lottie',
-      active: true,
-    },
-    {
-      id: 'GFT-2',
-      name: 'Heart Fireworks',
-      category: 'Love',
-      coins: 150,
-      animationType: 'SVGA',
-      active: true,
-    },
-    {
-      id: 'GFT-3',
-      name: 'Diamond Crown',
-      category: 'Luxury',
-      coins: 500,
-      animationType: 'SVGA',
-      active: true,
-    },
-    {
-      id: 'GFT-4',
-      name: 'Galaxy Yacht',
-      category: 'Luxury',
-      coins: 2500,
-      animationType: 'MP4',
-      active: true,
-    },
+    { id: 'GFT-1', name: 'Neon Rose', category: 'Classic', coins: 25, animationType: 'Lottie', active: true },
+    { id: 'GFT-2', name: 'Love Clover', category: 'Lucky', coins: 100, animationType: 'Lottie', active: true },
+    { id: 'GFT-3', name: 'Diamond Crown', category: 'Luxury', coins: 500, animationType: 'SVGA', active: true },
+    { id: 'GFT-4', name: 'Galaxy Yacht', category: 'VIP', coins: 2500, animationType: 'MP4', active: true },
   ],
-  commissionRules: [
+  hostLevels: [
     {
-      id: 'CR-1',
-      scope: 'Global',
-      txType: 'Video Call',
-      hostPct: 60,
-      agencyPct: 20,
-      platformPct: 20,
-      effectiveFrom: '2026-12-01',
+      level: 1,
+      title: 'Level 1 — Rising Star',
+      requiredCallMinutes: 0,
+      levelUpBonusCoins: 200,
+      videoSlabs: [
+        { id: 'L1-V1', serviceType: 'video', durationLabel: '0–2 min', userPriceCoins: 300, hostEarningCoins: 100 },
+        { id: 'L1-V2', serviceType: 'video', durationLabel: '2–5 min', userPriceCoins: 600, hostEarningCoins: 200 },
+        { id: 'L1-V3', serviceType: 'video', durationLabel: '5–10 min', userPriceCoins: 1200, hostEarningCoins: 500 },
+      ],
+      chatSlabs: [
+        { id: 'L1-C1', serviceType: 'chat', durationLabel: '0–2 min', userPriceCoins: 100, hostEarningCoins: 40 },
+        { id: 'L1-C2', serviceType: 'chat', durationLabel: '2–5 min', userPriceCoins: 250, hostEarningCoins: 100 },
+        { id: 'L1-C3', serviceType: 'chat', durationLabel: '5–10 min', userPriceCoins: 450, hostEarningCoins: 190 },
+      ],
     },
     {
-      id: 'CR-2',
-      scope: 'Global',
-      txType: 'Virtual Gift',
-      hostPct: 60,
-      agencyPct: 20,
-      platformPct: 20,
-      effectiveFrom: '2026-12-01',
+      level: 2,
+      title: 'Level 2 — Pro Host',
+      requiredCallMinutes: 1000,
+      levelUpBonusCoins: 500,
+      videoSlabs: [
+        { id: 'L2-V1', serviceType: 'video', durationLabel: '0–2 min', userPriceCoins: 400, hostEarningCoins: 150 },
+        { id: 'L2-V2', serviceType: 'video', durationLabel: '2–5 min', userPriceCoins: 800, hostEarningCoins: 320 },
+        { id: 'L2-V3', serviceType: 'video', durationLabel: '5–10 min', userPriceCoins: 1500, hostEarningCoins: 650 },
+      ],
+      chatSlabs: [
+        { id: 'L2-C1', serviceType: 'chat', durationLabel: '0–2 min', userPriceCoins: 150, hostEarningCoins: 60 },
+        { id: 'L2-C2', serviceType: 'chat', durationLabel: '2–5 min', userPriceCoins: 350, hostEarningCoins: 150 },
+        { id: 'L2-C3', serviceType: 'chat', durationLabel: '5–10 min', userPriceCoins: 650, hostEarningCoins: 280 },
+      ],
     },
     {
-      id: 'CR-3',
-      scope: 'Global',
-      txType: '1:1 Chat',
-      hostPct: 65,
-      agencyPct: 15,
-      platformPct: 20,
-      effectiveFrom: '2026-12-01',
-    },
-    {
-      id: 'CR-4',
-      scope: 'Global',
-      txType: 'Room Fee',
-      hostPct: 50,
-      agencyPct: 20,
-      platformPct: 30,
-      effectiveFrom: '2026-12-01',
+      level: 3,
+      title: 'Level 3 — VIP Elite',
+      requiredCallMinutes: 3000,
+      levelUpBonusCoins: 1500,
+      videoSlabs: [
+        { id: 'L3-V1', serviceType: 'video', durationLabel: '0–2 min', userPriceCoins: 500, hostEarningCoins: 220 },
+        { id: 'L3-V2', serviceType: 'video', durationLabel: '2–5 min', userPriceCoins: 1000, hostEarningCoins: 450 },
+        { id: 'L3-V3', serviceType: 'video', durationLabel: '5–10 min', userPriceCoins: 1800, hostEarningCoins: 850 },
+      ],
+      chatSlabs: [
+        { id: 'L3-C1', serviceType: 'chat', durationLabel: '0–2 min', userPriceCoins: 200, hostEarningCoins: 90 },
+        { id: 'L3-C2', serviceType: 'chat', durationLabel: '2–5 min', userPriceCoins: 450, hostEarningCoins: 200 },
+        { id: 'L3-C3', serviceType: 'chat', durationLabel: '5–10 min', userPriceCoins: 850, hostEarningCoins: 390 },
+      ],
     },
   ],
   withdrawals: [
     {
       id: 'WD-4412',
       hostName: 'Zoya Khan',
+      coins: 28500,
       amountInr: 28500,
       method: 'UPI • zoya@okicici',
       kycStatus: 'Submitted',
@@ -514,6 +573,7 @@ export const INITIAL_ADMIN_SEED: AdminSeedState = {
     {
       id: 'WD-4413',
       hostName: 'Nisha Patel',
+      coins: 19200,
       amountInr: 19200,
       method: 'HDFC •••• 4821',
       kycStatus: 'Submitted',
@@ -521,74 +581,83 @@ export const INITIAL_ADMIN_SEED: AdminSeedState = {
       panLast4: '3104',
       requestedAt: '2026-12-28 12:05',
     },
+  ],
+  walletTransactions: [
     {
-      id: 'WD-4414',
-      hostName: 'Tanya Roy',
-      amountInr: 42000,
-      method: 'ICICI •••• 9103',
-      kycStatus: 'Submitted',
-      payoutStatus: 'Pending',
-      panLast4: '7729',
-      requestedAt: '2026-12-28 13:40',
+      id: 'WTX-101',
+      type: 'Coin Recharge',
+      userType: 'Customer',
+      actorName: 'Vikram Singh',
+      coins: 5500,
+      amountInr: 4499,
+      gatewayOrRef: 'Razorpay #pay_Q81x2',
+      status: 'Success',
+      createdAt: '2026-12-31 10:15',
     },
     {
-      id: 'WD-4415',
-      hostName: 'Simran Kaur',
-      amountInr: 14800,
-      method: 'UPI • simran@ybl',
-      kycStatus: 'Submitted',
-      payoutStatus: 'Pending',
-      panLast4: '5518',
-      requestedAt: '2026-12-28 14:15',
+      id: 'WTX-102',
+      type: 'Level Bonus',
+      userType: 'Host',
+      actorName: 'Zoya Khan',
+      coins: 500,
+      gatewayOrRef: 'Achieved Level 2',
+      status: 'Success',
+      createdAt: '2026-12-31 09:40',
+    },
+    {
+      id: 'WTX-103',
+      type: 'Coin Recharge',
+      userType: 'Customer',
+      actorName: 'Aarav Mehta',
+      coins: 1550,
+      amountInr: 1499,
+      gatewayOrRef: 'Razorpay #pay_Q81w9',
+      status: 'Success',
+      createdAt: '2026-12-30 22:10',
     },
   ],
-  transactions: [
+  serviceTransactions: [
     {
-      id: 'TXN-99812',
-      type: 'Coin Recharge',
-      actor: 'Vikram Singh',
-      counterparty: 'Razorpay',
-      coins: 1800,
-      amountInr: 1299,
-      status: 'Success',
-      createdAt: '2026-12-28 16:40',
+      id: 'STX-501',
+      serviceType: 'Video Call',
+      customerName: 'Aarav Mehta',
+      hostName: 'Nisha Patel',
+      hostLevel: 1,
+      slabOrItem: '0–2 min slab',
+      userPaidCoins: 300,
+      hostCreditedCoins: 100,
+      adminCommissionCoins: 200,
+      createdAt: '2026-12-31 11:10',
     },
     {
-      id: 'TXN-99811',
-      type: 'Video Call',
-      actor: 'Aarav Mehta',
-      counterparty: 'Zoya Khan (12m)',
-      coins: 1200,
-      amountInr: 1200,
-      status: 'Success',
-      createdAt: '2026-12-28 16:32',
+      id: 'STX-502',
+      serviceType: 'Virtual Gift',
+      customerName: 'Vikram Singh',
+      hostName: 'Zoya Khan',
+      hostLevel: 2,
+      slabOrItem: 'Diamond Crown (Luxury)',
+      userPaidCoins: 500,
+      hostCreditedCoins: 250,
+      adminCommissionCoins: 250,
+      createdAt: '2026-12-31 10:52',
     },
     {
-      id: 'TXN-99810',
-      type: 'Virtual Gift',
-      actor: 'Rohan Malhotra',
-      counterparty: 'Tanya Roy (Diamond Crown)',
-      coins: 500,
-      amountInr: 500,
-      status: 'Success',
-      createdAt: '2026-12-28 16:18',
-    },
-    {
-      id: 'TXN-99809',
-      type: '1:1 Chat',
-      actor: 'Aarav Mehta',
-      counterparty: 'Nisha Patel (18 msgs)',
-      coins: 90,
-      amountInr: 90,
-      status: 'Success',
-      createdAt: '2026-12-28 15:54',
+      id: 'STX-503',
+      serviceType: '1:1 Chat',
+      customerName: 'Rohan Malhotra',
+      hostName: 'Tanya Roy',
+      hostLevel: 3,
+      slabOrItem: '0–2 min chat slab',
+      userPaidCoins: 200,
+      hostCreditedCoins: 90,
+      adminCommissionCoins: 110,
+      createdAt: '2026-12-31 09:30',
     },
   ],
   faceFilters: [
     { id: 'FF-1', name: 'Soft Glow Beauty', category: 'Beauty', usageCount: 1420, active: true },
     { id: 'FF-2', name: 'Magenta Neon Aura', category: 'Neon AR', usageCount: 980, active: true },
     { id: 'FF-3', name: 'Sparkle Heart Crown', category: 'Fun', usageCount: 645, active: true },
-    { id: 'FF-4', name: 'Cyberpunk Visor', category: 'Neon AR', usageCount: 310, active: false },
   ],
   callSettings: {
     autoAcceptEnabled: true,
@@ -596,36 +665,99 @@ export const INITIAL_ADMIN_SEED: AdminSeedState = {
     minBalanceMinutes: 1,
     heartbeatSeconds: 15,
     reconnectGraceSeconds: 30,
-    defaultVideoRateCoins: 60,
-    defaultAudioRateCoins: 30,
+    defaultVideoRateCoins: 300,
+    defaultAudioRateCoins: 150,
   },
-  reportsLogs: [
+  adminRoles: [
+    {
+      id: 'ROLE-SUPER',
+      name: 'Super Admin',
+      description: 'Full unrestricted access across all modules',
+      permissions: ['*'],
+    },
+    {
+      id: 'ROLE-FINANCE',
+      name: 'Finance Manager',
+      description: 'Packages, commission slabs, withdrawals & transactions',
+      permissions: [
+        'dashboard:view',
+        'packages:view',
+        'packages:edit',
+        'commission:view',
+        'commission:edit',
+        'withdrawals:view',
+        'withdrawals:approve',
+        'transactions:view',
+        'reports:view',
+      ],
+    },
+    {
+      id: 'ROLE-OPS',
+      name: 'Host Operations',
+      description: 'Hosts, approvals, customers & agencies',
+      permissions: [
+        'dashboard:view',
+        'hosts:view',
+        'hosts:edit',
+        'approvals:view',
+        'approvals:approve',
+        'customers:view',
+        'agencies:view',
+        'reports:view',
+      ],
+    },
+  ],
+  adminMembers: [
+    {
+      id: 'ADM-1',
+      name: 'Ajeet (Root)',
+      email: 'admin@lovevibe.app',
+      roleId: 'ROLE-SUPER',
+      active: true,
+      lastLogin: '2026-12-31 11:20',
+    },
+    {
+      id: 'ADM-2',
+      name: 'Priya Finance',
+      email: 'finance@lovevibe.app',
+      roleId: 'ROLE-FINANCE',
+      active: true,
+      lastLogin: '2026-12-31 09:15',
+    },
+    {
+      id: 'ADM-3',
+      name: 'Rahul Ops',
+      email: 'ops@lovevibe.app',
+      roleId: 'ROLE-OPS',
+      active: true,
+      lastLogin: '2026-12-30 19:40',
+    },
+  ],
+  activeMemberId: 'ADM-1',
+  auditLogs: [
     {
       id: 'LOG-301',
       kind: 'Audit',
-      actor: 'Super Admin',
-      action: 'UPDATED_CALL_SETTINGS',
-      target: '10s Auto-Accept Enabled',
+      actorName: 'Ajeet (Root)',
+      actorRole: 'Super Admin',
+      module: 'Call Settings',
+      action: 'UPDATED',
+      target: '10s Auto-Accept',
+      details: 'Enabled 10s auto-accept for incoming calls',
       severity: 'Info',
-      createdAt: '2026-12-28 15:10',
+      createdAt: '2026-12-31 10:05',
     },
     {
       id: 'LOG-302',
       kind: 'Report',
-      actor: 'Nisha Patel',
-      action: 'REPORTED_CUSTOMER',
-      target: 'Karan Bedi (Abusive Chat)',
-      severity: 'High',
-      createdAt: '2026-12-28 14:45',
-    },
-    {
-      id: 'LOG-303',
-      kind: 'Audit',
-      actor: 'Super Admin',
-      action: 'SUSPENDED_CUSTOMER',
+      actorName: 'Nisha Patel',
+      actorRole: 'Host',
+      module: 'Moderation',
+      action: 'REPORTED_USER',
       target: 'Karan Bedi (C-5014)',
-      severity: 'Warning',
-      createdAt: '2026-12-28 14:48',
+      details: 'Reported abusive messages in 1:1 chat',
+      severity: 'High',
+      createdAt: '2026-12-30 18:45',
     },
   ],
   maintenanceMode: false,

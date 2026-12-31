@@ -1,19 +1,64 @@
-import React from 'react';
-import { CheckOutlined, CloseOutlined } from '@ant-design/icons';
-import { Avatar, Button, Space, Table, Tag, Typography, message } from 'antd';
+import React, { useMemo, useState } from 'react';
+import { CheckOutlined, CloseOutlined, SearchOutlined } from '@ant-design/icons';
+import { Avatar, Button, Input, Select, Space, Table, Tag, Typography, message } from 'antd';
 import { HostRecord, useSeedStore } from '@/shared/stores/seedData.store';
 
 export const HostApprovalsPage: React.FC = () => {
   const { hosts, approveHost, rejectHost } = useSeedStore();
+  const [search, setSearch] = useState('');
+  const [cityFilter, setCityFilter] = useState('all');
   const [msgApi, contextHolder] = message.useMessage();
-  const pending = hosts.filter((h) => h.approvalStatus === 'pending');
+
+  const pending = useMemo(
+    () =>
+      hosts
+        .filter((h) => h.approvalStatus === 'pending')
+        .filter((h) =>
+          `${h.name} ${h.phone} ${h.agencyCode}`
+            .toLowerCase()
+            .includes(search.toLowerCase()),
+        )
+        .filter((h) => (cityFilter === 'all' ? true : h.city === cityFilter)),
+    [hosts, search, cityFilter],
+  );
 
   return (
     <div className="lv-glass-card" style={{ padding: 20 }}>
       {contextHolder}
-      <Typography.Title level={4} style={{ marginTop: 0, color: '#F8F7FF' }}>
-        Host Approvals Queue (Basic Signup Only)
-      </Typography.Title>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: 12,
+          marginBottom: 16,
+        }}
+      >
+        <Typography.Title level={4} style={{ margin: 0, color: '#F8F7FF' }}>
+          Host Approvals Queue (Basic Signup Only)
+        </Typography.Title>
+        <Space>
+          <Input
+            prefix={<SearchOutlined />}
+            placeholder="Search name, phone, agency..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            allowClear
+            style={{ width: 220 }}
+          />
+          <Select
+            value={cityFilter}
+            onChange={setCityFilter}
+            style={{ width: 140 }}
+            options={[
+              { value: 'all', label: 'All Cities' },
+              { value: 'Mumbai', label: 'Mumbai' },
+              { value: 'Delhi NCR', label: 'Delhi NCR' },
+              { value: 'Bengaluru', label: 'Bengaluru' },
+            ]}
+          />
+        </Space>
+      </div>
       <Table<HostRecord>
         className="lv-table"
         rowKey="id"
@@ -24,14 +69,7 @@ export const HostApprovalsPage: React.FC = () => {
             title: 'Applicant',
             render: (_, r) => (
               <Space>
-                <Avatar
-                  style={{
-                    background: 'linear-gradient(135deg, #FF0080 0%, #8B5CF6 100%)',
-                    fontWeight: 700,
-                  }}
-                >
-                  {r.initials}
-                </Avatar>
+                <Avatar src={r.realImageUrl} />
                 <div>
                   <div style={{ fontWeight: 600 }}>{r.name}</div>
                   <div className="tabular-nums" style={{ fontSize: 11, color: '#9F93C2' }}>

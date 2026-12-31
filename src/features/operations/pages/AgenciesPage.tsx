@@ -1,22 +1,68 @@
-import React from 'react';
-import { Button, Space, Table, Tag, Typography, message } from 'antd';
+import React, { useMemo, useState } from 'react';
+import { SearchOutlined } from '@ant-design/icons';
+import { Button, Input, Select, Space, Table, Tag, Typography, message } from 'antd';
 import { AgencyRecord } from '@/shared/seeds/adminSeeder';
 import { useSeedStore } from '@/shared/stores/seedData.store';
 
 export const AgenciesPage: React.FC = () => {
   const { agencies, verifyAgency, toggleAgencyStatus } = useSeedStore();
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
   const [msgApi, contextHolder] = message.useMessage();
+
+  const filtered = useMemo(
+    () =>
+      agencies
+        .filter((a) =>
+          `${a.name} ${a.code} ${a.ownerName}`
+            .toLowerCase()
+            .includes(search.toLowerCase()),
+        )
+        .filter((a) => (statusFilter === 'all' ? true : a.status === statusFilter)),
+    [agencies, search, statusFilter],
+  );
 
   return (
     <div className="lv-glass-card" style={{ padding: 20 }}>
       {contextHolder}
-      <Typography.Title level={4} style={{ marginTop: 0, color: '#F8F7FF' }}>
-        Agencies
-      </Typography.Title>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: 12,
+          marginBottom: 16,
+        }}
+      >
+        <Typography.Title level={4} style={{ margin: 0, color: '#F8F7FF' }}>
+          Agencies
+        </Typography.Title>
+        <Space>
+          <Input
+            prefix={<SearchOutlined />}
+            placeholder="Search agency, code, owner..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            allowClear
+            style={{ width: 220 }}
+          />
+          <Select
+            value={statusFilter}
+            onChange={setStatusFilter}
+            style={{ width: 140 }}
+            options={[
+              { value: 'all', label: 'All Status' },
+              { value: 'verified', label: 'Verified' },
+              { value: 'pending', label: 'Pending' },
+              { value: 'suspended', label: 'Suspended' },
+            ]}
+          />
+        </Space>
+      </div>
       <Table<AgencyRecord>
         className="lv-table"
         rowKey="id"
-        dataSource={agencies}
+        dataSource={filtered}
         pagination={false}
         columns={[
           {
@@ -45,11 +91,11 @@ export const AgenciesPage: React.FC = () => {
             ),
           },
           {
-            title: 'Total Revenue',
-            dataIndex: 'totalRevenueInr',
+            title: 'Total Revenue (Coins)',
+            dataIndex: 'totalRevenueCoins',
             render: (v: number) => (
               <span className="tabular-nums" style={{ color: '#FFB800', fontWeight: 700 }}>
-                ₹{v.toLocaleString('en-IN')}
+                {v.toLocaleString()} coins
               </span>
             ),
           },

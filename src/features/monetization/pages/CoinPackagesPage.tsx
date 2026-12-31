@@ -1,25 +1,38 @@
-import React, { useState } from 'react';
-import { PlusOutlined } from '@ant-design/icons';
+import React, { useMemo, useState } from 'react';
+import { DeleteOutlined, PlusOutlined, SearchOutlined } from '@ant-design/icons';
 import {
   Button,
   Form,
   Input,
   InputNumber,
   Modal,
+  Space,
   Switch,
   Table,
   Tag,
   Typography,
   message,
 } from 'antd';
+import { ConfirmDeleteModal } from '@/shared/components/ConfirmDeleteModal';
 import { CoinPackageRecord } from '@/shared/seeds/adminSeeder';
 import { useSeedStore } from '@/shared/stores/seedData.store';
 
 export const CoinPackagesPage: React.FC = () => {
-  const { coinPackages, addCoinPackage, toggleCoinPackage } = useSeedStore();
+  const { coinPackages, addCoinPackage, toggleCoinPackage, deleteCoinPackage } =
+    useSeedStore();
   const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<CoinPackageRecord | null>(null);
   const [form] = Form.useForm();
   const [msgApi, contextHolder] = message.useMessage();
+
+  const filtered = useMemo(
+    () =>
+      coinPackages.filter((p) =>
+        `${p.name} ${p.badge ?? ''}`.toLowerCase().includes(search.toLowerCase()),
+      ),
+    [coinPackages, search],
+  );
 
   const onCreate = (values: {
     name: string;
@@ -42,26 +55,38 @@ export const CoinPackagesPage: React.FC = () => {
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: 12,
           marginBottom: 16,
         }}
       >
         <Typography.Title level={4} style={{ margin: 0, color: '#F8F7FF' }}>
           Coin Packages
         </Typography.Title>
-        <Button
-          type="primary"
-          className="lv-btn-gradient"
-          icon={<PlusOutlined />}
-          onClick={() => setOpen(true)}
-        >
-          Add Package
-        </Button>
+        <Space>
+          <Input
+            prefix={<SearchOutlined />}
+            placeholder="Search package..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            allowClear
+            style={{ width: 200 }}
+          />
+          <Button
+            type="primary"
+            className="lv-btn-gradient"
+            icon={<PlusOutlined />}
+            onClick={() => setOpen(true)}
+          >
+            Add Package
+          </Button>
+        </Space>
       </div>
 
       <Table<CoinPackageRecord>
         className="lv-table"
         rowKey="id"
-        dataSource={coinPackages}
+        dataSource={filtered}
         pagination={false}
         columns={[
           {
@@ -112,6 +137,18 @@ export const CoinPackagesPage: React.FC = () => {
               />
             ),
           },
+          {
+            title: 'Action',
+            align: 'right',
+            render: (_, r) => (
+              <Button
+                size="small"
+                danger
+                icon={<DeleteOutlined />}
+                onClick={() => setDeleteTarget(r)}
+              />
+            ),
+          },
         ]}
       />
 
@@ -124,7 +161,7 @@ export const CoinPackagesPage: React.FC = () => {
       >
         <Form form={form} layout="vertical" onFinish={onCreate}>
           <Form.Item name="name" label="Package Name" rules={[{ required: true }]}>
-            <Input placeholder="Festival Pack" />
+            <Input placeholder="Gold Value Pack" />
           </Form.Item>
           <Form.Item name="coins" label="Coins" rules={[{ required: true }]}>
             <InputNumber min={10} style={{ width: '100%' }} />
@@ -140,6 +177,18 @@ export const CoinPackagesPage: React.FC = () => {
           </Form.Item>
         </Form>
       </Modal>
+
+      <ConfirmDeleteModal
+        open={Boolean(deleteTarget)}
+        itemName={deleteTarget?.name ?? ''}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={(reason) => {
+          if (!deleteTarget) return;
+          deleteCoinPackage(deleteTarget.id, reason);
+          msgApi.success(`Deleted "${deleteTarget.name}" & logged`);
+          setDeleteTarget(null);
+        }}
+      />
     </div>
   );
 };
